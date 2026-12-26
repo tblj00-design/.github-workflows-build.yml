@@ -7,32 +7,32 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         abi: [armeabi-v7a, arm64-v8a, x86_64]
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
 
+    steps:
       - name: Clone Snes9x
         run: git clone --depth 1 https://github.com/libretro/snes9x.git src
 
-      - name: Increase ROM limit to 80 MB
+      - name: Set MAX_ROM_SIZE to 80MB
         working-directory: src
         run: |
+          grep -n "MAX_ROM_SIZE" memmap.h
           sed -i -E 's/(MAX_ROM_SIZE[[:space:]]*=?[[:space:]]+)(0x[0-9A-Fa-f]+|[0-9]+)/\10x5000000/' memmap.h
-          grep "MAX_ROM_SIZE.*0x5000000" memmap.h
+          grep -n "MAX_ROM_SIZE.*0x5000000" memmap.h
 
-      - name: Install Android NDK
+      - name: Setup Android NDK
         uses: nttld/setup-ndk@v1
         with:
           ndk-version: r26d
           local-path: ${{ runner.temp }}/ndk
 
-      - name: Build libretro core
+      - name: Build Android core
         working-directory: src/libretro/jni
         run: ${{ runner.temp }}/ndk/ndk-build -j4 APP_ABI=${{ matrix.abi }}
 
-      - name: List built libraries
+      - name: List generated files
         run: find src/libretro/libs -type f
 
       - name: Upload artifact
