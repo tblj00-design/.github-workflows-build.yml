@@ -6,20 +6,32 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        abi: [arm64-v8a, armeabi-v7a, x86_64]
+        abi: [armeabi-v7a, arm64-v8a, x86_64]
     steps:
       - name: Baixar o Snes9x
         run: git clone --depth 1 https://github.com/libretro/snes9x.git src
+
       - name: Subir o limite da ROM para 80 MB
         working-directory: src
         run: |
           sed -i -E 's/(MAX_ROM_SIZE[[:space:]]*=?[[:space:]]+)(0x[0-9A-Fa-f]+|[0-9]+)/\10x5000000/' memmap.h
           grep "MAX_ROM_SIZE.*0x5000000" memmap.h
+
+      - name: Instalar Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26d
+          local-path: ${{ runner.temp }}/ndk
+
       - name: Compilar
         working-directory: src/libretro/jni
-        run: $ANDROID_NDK_HOME/ndk-build -j4 APP_ABI=${{ matrix.abi }}
+        run: ${{ runner.temp }}/ndk/ndk-build -j4 APP_ABI=${{ matrix.abi }}
+
+      - name: Verificar saida gerada
+        run: find src/libretro/libs -type f
+
       - name: Guardar o resultado
         uses: actions/upload-artifact@v4
         with:
           name: snes9x80-${{ matrix.abi }}
-          path: src/libretro/libs/${{ matrix.abi }}/libretro.so
+          path: src/libretro/libs/${{ matrix.abi }}/*.so
